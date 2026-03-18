@@ -1,0 +1,8 @@
+{
+  "name": "ThinkSure AI",
+  "description": "Multi-agent AI system for product authenticity detection and trust scoring.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}

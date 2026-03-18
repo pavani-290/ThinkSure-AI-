@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Information about the authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Unique Firebase Auth ID" },
+        "email": { "type": "string", "format": "email", "description": "User's email address" },
+        "displayName": { "type": "string", "description": "User's display name" },
+        "photoURL": { "type": "string", "description": "User's profile photo URL" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the user account was created" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Analysis": {
+      "title": "Product Analysis",
+      "description": "A record of a product authenticity analysis.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The user who performed the analysis" },
+        "productName": { "type": "string", "description": "Name of the product" },
+        "productUrl": { "type": "string", "description": "URL of the product analyzed" },
+        "category": { "type": "string", "description": "Product category (e.g., Electronics, Fashion)" },
+        "trustScore": { "type": "number", "description": "Overall trust score (0-100)" },
+        "status": { "type": "string", "description": "Status (Safe to Buy, Caution, High Risk)" },
+        "recommendation": { "type": "string", "description": "AI recommendation summary" },
+        "insights": { "type": "string", "description": "Detailed AI insights" },
+        "sentiment": {
+          "type": "object",
+          "properties": {
+            "positive": { "type": "number" },
+            "neutral": { "type": "number" },
+            "negative": { "type": "number" }
+          }
+        },
+        "breakdown": {
+          "type": "object",
+          "properties": {
+            "visual": { "type": "number" },
+            "review": { "type": "number" },
+            "seller": { "type": "number" },
+            "price": { "type": "number" }
+          }
+        },
+        "redFlags": { "type": "array", "items": { "type": "string" } },
+        "positives": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the analysis was performed" }
+      },
+      "required": ["uid", "productName", "trustScore", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "A message in a chat session related to an analysis.",
+      "type": "object",
+      "properties": {
+        "analysisId": { "type": "string", "description": "ID of the related analysis" },
+        "uid": { "type": "string", "description": "User ID or 'ai'" },
+        "text": { "type": "string", "description": "Content of the message" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the message was sent" }
+      },
+      "required": ["analysisId", "uid", "text", "createdAt"]
+    },
+    "PricePoint": {
+      "title": "Price History Point",
+      "description": "A single data point for product price history.",
+      "type": "object",
+      "properties": {
+        "analysisId": { "type": "string", "description": "ID of the related analysis" },
+        "price": { "type": "number", "description": "Price at this point in time" },
+        "date": { "type": "string", "format": "date-time", "description": "Timestamp for this price" }
+      },
+      "required": ["analysisId", "price", "date"]
+    },
+    "PriceAlert": {
+      "title": "Price Alert",
+      "description": "A notification request for price drops.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "User ID" },
+        "productName": { "type": "string", "description": "Product name" },
+        "targetPrice": { "type": "number", "description": "Price threshold for notification" },
+        "currentPrice": { "type": "number", "description": "Price at the time of setting alert" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["uid", "productName", "targetPrice", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/analyses/{analysisId}": {
+      "schema": "Analysis",
+      "description": "Product analysis history"
+    },
+    "/analyses/{analysisId}/messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Chat messages for a specific analysis"
+    },
+    "/analyses/{analysisId}/priceHistory/{pointId}": {
+      "schema": "PricePoint",
+      "description": "Price history for a specific product analysis"
+    },
+    "/priceAlerts/{alertId}": {
+      "schema": "PriceAlert",
+      "description": "User price drop alerts"
+    }
+  }
+}

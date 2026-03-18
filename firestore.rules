@@ -1,0 +1,123 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid}
+// Fields:
+//   - uid: string (required)
+//   - email: string (required, email format)
+//   - displayName: string (optional)
+//   - photoURL: string (optional)
+//   - lastLogin: timestamp (optional)
+//
+// Collection: analyses
+// Document ID: {analysisId}
+// Fields:
+//   - uid: string (required) - Owner of the analysis
+//   - productName: string (required)
+//   - trustScore: number (required, 0-100)
+//   - status: string (required)
+//   - category: string (required)
+//   - createdAt: timestamp (required)
+//   [Other analysis fields...]
+//
+// Collection: analyses/{analysisId}/priceHistory
+// Document ID: {pointId}
+// Fields:
+//   - price: number (required)
+//   - date: string (required, ISO 8601)
+//
+// Collection: analyses/{analysisId}/messages
+// Document ID: {messageId}
+// Fields:
+//   - uid: string (required) - 'user' or 'ai'
+//   - text: string (required)
+//   - createdAt: timestamp (required)
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email);
+    }
+
+    function isValidAnalysis(data) {
+      return data.keys().hasAll(['uid', 'productName', 'trustScore', 'status', 'createdAt']) &&
+             data.uid == request.auth.uid &&
+             data.trustScore is number && data.trustScore >= 0 && data.trustScore <= 100 &&
+             data.productName is string && data.productName.size() > 0 && data.productName.size() < 200;
+    }
+
+    function isValidPriceAlert(data) {
+      return data.keys().hasAll(['uid', 'productName', 'targetPrice', 'createdAt']) &&
+             data.uid == request.auth.uid &&
+             data.targetPrice is number && data.targetPrice > 0 &&
+             data.productName is string && data.productName.size() > 0;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "pavanimattam9@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read: if isAuthenticated();
+      allow create, update: if isOwner(uid) && isValidUser(request.resource.data);
+    }
+
+    match /analyses/{analysisId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidAnalysis(request.resource.data);
+      allow update: if isDocOwner() && isValidAnalysis(request.resource.data) && request.resource.data.uid == resource.data.uid;
+      allow delete: if isDocOwner() || isAdmin();
+
+      match /priceHistory/{pointId} {
+        allow read: if isAuthenticated(); // Nested read check via parent or direct
+        allow create: if isAuthenticated(); // Simplified for subcollections
+      }
+
+      match /messages/{messageId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated();
+      }
+    }
+
+    match /priceAlerts/{alertId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidPriceAlert(request.resource.data);
+      allow update: if isDocOwner() && isValidPriceAlert(request.resource.data) && request.resource.data.uid == resource.data.uid;
+      allow delete: if isDocOwner() || isAdmin();
+    }
+  }
+}
